@@ -5,7 +5,7 @@ for the individual assignment on Quarto reproducible reports
 in DSCI 522 (Data Science Workflows).
 The instructions are on the DSCI 522 course website.
 
-## Publish Report
+## Published Report
 [Historical Horse Population in Canada](https://frozenjune.github.io/dsci522-individual-assignment-quarto-r/)
 
 ### Dependencies
