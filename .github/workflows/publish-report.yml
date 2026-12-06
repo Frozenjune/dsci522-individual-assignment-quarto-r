@@ -1,43 +1,63 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Deploy static content to Pages
+# Runs the script, renders the report and publishes it on GitHub Pages.
 
+# The name you see in the Actions tab
+name: Publish report
+
+# When the workflow runs
 on:
-  # Runs on pushes targeting the default branch
+  # on every push to the main branch
   push:
-    branches: ["main"]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: [main]
+  # by hand: Actions tab > Publish report > Run workflow
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+# What the workflow is allowed to do
 permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  contents: read     # read the files in your repository
+  pages: write       # publish to GitHub Pages
+  id-token: write    # prove to GitHub Pages that this workflow is the one publishing
 
 jobs:
-  # Single deploy job since we're just deploying
+  # Job 1: make the report
+  build:
+    # a fresh Linux computer at GitHub
+    runs-on: ubuntu-latest
+    # run the steps below inside this image, so GitHub has the packages you have
+    # (the same image as in docker-compose.yml)
+    container: skysheng7/dsci_522_dsci-individual-assignment-quarto-r:sha-512d931
+    steps:
+      # copy your repository onto that computer
+      - uses: actions/checkout@v7
+
+      # the same command you ran in RStudio
+      - name: Make the figures and table
+        run: |
+          Rscript scripts/generate_figures.R \
+            --input_dir="data/00030067-eng.csv" --out_dir="results"
+
+      # embed-resources:true packs figures and styling into the one HTML file.
+      # It is copied to _site/index.html, because GitHub Pages opens index.html first.
+      - name: Render the report into one HTML file
+        run: |
+          quarto render reports/qmd_example.qmd --to html -M embed-resources:true
+          mkdir -p _site
+          cp reports/qmd_example.html _site/index.html
+
+      # save the _site folder, so job 2 (on another computer) can use it
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  # Job 2: put the report online
   deploy:
+    # wait for job 1, and only run if it worked
+    needs: build
+    runs-on: ubuntu-latest
+    # show the link to your report on the run's page
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          # Upload entire repository
-          path: '.'
-      - name: Deploy to GitHub Pages
-        id: deployment
+      # publish the folder saved by job 1; the id lets the url line above find the link
+      - id: deployment
         uses: actions/deploy-pages@v5
